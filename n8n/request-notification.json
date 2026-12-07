@@ -1,0 +1,88 @@
+{
+  "name": "LendLoop request notification",
+  "nodes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Request webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-notification",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "lendloop-notification"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Verify and prepare mock notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto=require('crypto');const e=$input.first().json.body;const key=$env.OUTBOUND_HMAC_SECRET;if(!key||key.length<32||!e||!Number.isSafeInteger(e.ts)||Math.abs(Date.now()-e.ts)>300000||typeof e.payload!=='string'||e.payload.length>65536||typeof e.signature!=='string'||!/^[a-f0-9]{64}$/.test(e.signature))throw Error('Invalid envelope');const expected=crypto.createHmac('sha256',key).update('notification.'+e.ts+'.'+e.payload).digest('hex');if(!crypto.timingSafeEqual(Buffer.from(expected,'hex'),Buffer.from(e.signature,'hex')))throw Error('Invalid signature');const a=JSON.parse(e.payload);if(typeof a.event!=='string')throw Error('Invalid event');const s=$env.INBOUND_HMAC_SECRET;if(!s||s.length<32)throw Error('Missing inbound secret');const ts=Date.now(),payload=JSON.stringify({event:a.event});return [{json:{ts,payload,signature:crypto.createHmac('sha256',s).update('ack.'+ts+'.'+payload).digest('hex')}}];"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Write idempotent notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL + '/automation/ack' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Request webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify and prepare mock notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and prepare mock notification": {
+      "main": [
+        [
+          {
+            "node": "Write idempotent notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  }
+}

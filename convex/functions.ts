@@ -1,0 +1,13 @@
+import {queryGeneric,mutationGeneric,internalQueryGeneric,internalMutationGeneric,internalActionGeneric,httpActionGeneric,anyApi} from 'convex/server';
+import type {DataModelFromSchemaDefinition,QueryBuilder,MutationBuilder,ActionBuilder,GenericQueryCtx,GenericMutationCtx} from 'convex/server';
+import type schema from './schema';
+type Model=DataModelFromSchemaDefinition<typeof schema>;
+export const query:QueryBuilder<Model,'public'>=queryGeneric;
+export const mutation:MutationBuilder<Model,'public'>=mutationGeneric;
+export const internalQuery:QueryBuilder<Model,'internal'>=internalQueryGeneric;
+export const internalMutation:MutationBuilder<Model,'internal'>=internalMutationGeneric;
+export const internalAction:ActionBuilder<Model,'internal'>=internalActionGeneric;
+export const httpAction=httpActionGeneric;
+export type Ctx=GenericQueryCtx<Model>|GenericMutationCtx<Model>;
+export type MutationCtx=GenericMutationCtx<Model>;
+export const internal=anyApi as any;
